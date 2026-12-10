@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.masroofati.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.masroofati.app'
+        minSdk 26
+        targetSdk 34
+        versionCode 6
+        versionName '1.5'
+    }
+}
