@@ -1,96 +1,96 @@
-package com.masroofati.app;
-
-import android.app.*;
-import android.os.Bundle;
-import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.content.*;
-import android.database.Cursor;
-import android.database.sqlite.*;
-import android.view.*;
-import android.view.inputmethod.InputMethodManager;
-import android.widget.*;
-import java.text.NumberFormat;
-import java.time.LocalDate;
-import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
-import java.util.*;
-import java.io.*;
-
-public class MainActivity extends Activity {
-    private static final int BG1=Color.rgb(20,35,91), BG2=Color.rgb(42,18,75);
-    private static final int WHITE=Color.WHITE, MUTED=Color.rgb(207,211,238);
-    private DB db;
-    private String activeMonth;
-    private LinearLayout page;
-    private String historyMonth;
-    private static final int REQUEST_BACKUP=701, REQUEST_RESTORE=702;
-    private final String[][] groups = {
-        {"صرفيات المتطلبات الشهرية","ic_family|المصرف الشهري لأفراد العائلة","ic_generator|مولد الكهرباء","ic_internet|تفعيل النت","ic_shopping|احتياجات المنزل والأفراد"},
-        {"صرفيات المنزل","ic_grocery|فاتورة مسواك","ic_bread|صمون","ic_dairy|ألبان","ic_meat|لحوم","ic_vegetables|خضروات"},
-        {"صرفيات شخصية","ic_personal|صرفيات شخصية","ic_car|صرفيات السيارة","ic_travel|المشاوير والسفرات"}
-    };
-
-    @Override public void onCreate(Bundle b) {
-        super.onCreate(b);
-        getWindow().setStatusBarColor(BG1);
-        getWindow().setNavigationBarColor(Color.rgb(20,15,48));
-        db = new DB(this);
-        activeMonth = getPreferences(0).getString("active_month", YearMonth.now().toString());
-        db.ensureMonth(activeMonth);
-        while (db.isArchived(activeMonth)) activeMonth = YearMonth.parse(activeMonth).plusMonths(1).toString();
-        getPreferences(0).edit().putString("active_month", activeMonth).apply();
-        db.ensureMonth(activeMonth);
-        showHome();
+                    db.ensureMonth(activeMonth);
+                    if(previous.exists()) previous.delete();
+                    showHome(); toast("تمت استعادة النسخة الاحتياطية والتحقق منها");
+                }catch(Exception restoreError){
+                    try{ db.close(); }catch(Exception ignored){}
+                    current.delete();
+                    if(previous.exists()) previous.renameTo(current);
+                    db=new DB(this); db.getWritableDatabase();
+                    throw restoreError;
+                }
+            }
+        }catch(Exception e){
+            candidate.delete();
+            try{ if(db==null) db=new DB(this); db.getWritableDatabase(); }catch(Exception ignored){}
+            toast("تعذرت العملية؛ تم الحفاظ على البيانات الحالية قدر الإمكان. تحقق من ملف النسخة ومساحة التخزين.");
+        }
     }
 
-    private GradientDrawable shape(int c1, int c2, int radius, int stroke) {
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{c1,c2});
-        d.setCornerRadius(radius);
-        d.setStroke(1,stroke);
-        return d;
+    private void validateBackup(File file) throws IOException {
+        if(!file.isFile() || file.length()<1024) throw new IOException("ملف النسخة فارغ أو غير مكتمل");
+        SQLiteDatabase check=null;
+        try{
+            check=SQLiteDatabase.openDatabase(file.getAbsolutePath(),null,SQLiteDatabase.OPEN_READONLY);
+            Cursor integrity=check.rawQuery("PRAGMA integrity_check",null);
+            boolean healthy=integrity.moveToFirst() && "ok".equalsIgnoreCase(integrity.getString(0));
+            integrity.close();
+            if(!healthy) throw new IOException("قاعدة البيانات غير سليمة");
+            requireColumns(check,"tx",new String[]{"id","kind","category","amount","date","period_month"});
+            requireColumns(check,"months",new String[]{"month","archived"});
+            int version=check.getVersion();
+            if(version>=2){
+                requireColumns(check,"tx",new String[]{"status"});
+                requireColumns(check,"audit",new String[]{"id","tx_id","action","old_amount","new_amount","changed_at"});
+            }
+        }catch(IOException e){ throw e; }
+        catch(Exception e){ throw new IOException("ملف النسخة ليس قاعدة بيانات مصروفاتي صالحة",e); }
+        finally{ if(check!=null) check.close(); }
     }
-    private TextView text(String s,int size,int color,boolean bold) {
-        TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color);
-        t.setGravity(Gravity.CENTER); t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));
-        t.setPadding(8,7,8,7); return t;
+
+    private void requireColumns(SQLiteDatabase database,String table,String[] required) throws IOException {
+        Cursor c=database.rawQuery("PRAGMA table_info("+table+")",null);
+        HashSet<String> found=new HashSet<>();
+        while(c.moveToNext()) found.add(c.getString(1));
+        c.close();
+        for(String column:required) if(!found.contains(column)) throw new IOException("ملف النسخة يفتقد حقلاً أساسياً");
     }
-    private LinearLayout vertical() { LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
-    private LinearLayout row() { LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.HORIZONTAL); l.setGravity(Gravity.CENTER); return l; }
-    private void addGap(LinearLayout l,int h){ View v=new View(this); l.addView(v,new LinearLayout.LayoutParams(1,h)); }
-    private void base(String title) {
-        ScrollView sc=new ScrollView(this);
-        sc.setFillViewport(true);
-        page=vertical(); page.setPadding(16,18,16,26);
-        page.setBackgroundColor(Color.TRANSPARENT);
-        sc.setBackgroundResource(R.drawable.app_background);
-        sc.addView(page); setContentView(sc);
-        TextView head=text(title,25,WHITE,true);
-        page.addView(head); addGap(page,8);
+    private void backButton(){ TextView b=text("العودة للرئيسية",13,WHITE,true); b.setPadding(12,12,12,12); b.setBackground(shape(0x554E5EB7,0x55452A80,14,0x668E9BFF)); b.setOnClickListener(v->showHome()); page.addView(b); }
+    private void toast(String s){ Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
+
+    private class DB extends SQLiteOpenHelper{
+        DB(Context c){super(c,"masroofati.db",null,2);}
+        public void onCreate(SQLiteDatabase d){
+            d.execSQL("CREATE TABLE tx(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,category TEXT NOT NULL,amount INTEGER NOT NULL,date TEXT NOT NULL,period_month TEXT NOT NULL)");
+            d.execSQL("CREATE TABLE months(month TEXT PRIMARY KEY,archived INTEGER NOT NULL DEFAULT 0)");
+            d.execSQL("ALTER TABLE tx ADD COLUMN status INTEGER NOT NULL DEFAULT 1");
+            d.execSQL("CREATE TABLE audit(id INTEGER PRIMARY KEY AUTOINCREMENT,tx_id INTEGER NOT NULL,action TEXT NOT NULL,old_amount INTEGER,new_amount INTEGER,changed_at TEXT NOT NULL)");
+        }
+        public void onUpgrade(SQLiteDatabase d,int oldVersion,int newVersion){
+            if(oldVersion<2){
+                d.execSQL("ALTER TABLE tx ADD COLUMN status INTEGER NOT NULL DEFAULT 1");
+                d.execSQL("CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,tx_id INTEGER NOT NULL,action TEXT NOT NULL,old_amount INTEGER,new_amount INTEGER,changed_at TEXT NOT NULL)");
+            }
+        }
+        void ensureMonth(String m){getWritableDatabase().execSQL("INSERT OR IGNORE INTO months(month,archived) VALUES(?,0)",new Object[]{m});}
+        void add(String k,String cat,long a,String date,String month){
+            SQLiteDatabase d=getWritableDatabase(); d.beginTransaction();
+            try{ensureMonth(month); d.execSQL("INSERT INTO tx(kind,category,amount,date,period_month) VALUES(?,?,?,?,?)",new Object[]{k,cat,a,date,month}); d.setTransactionSuccessful();}
+            finally{d.endTransaction();}
+        }
+        void archive(String m){ensureMonth(m);getWritableDatabase().execSQL("UPDATE months SET archived=1 WHERE month=?",new Object[]{m});}
+        boolean isArchived(String m){
+            Cursor c=getReadableDatabase().rawQuery("SELECT archived FROM months WHERE month=?",new String[]{m});
+            boolean result=c.moveToFirst() && c.getInt(0)==1; c.close(); return result;
+        }
+        void update(long id,long amount){
+            SQLiteDatabase d=getWritableDatabase(); d.beginTransaction();
+            try{Cursor c=d.rawQuery("SELECT amount FROM tx WHERE id=? AND status=1",new String[]{String.valueOf(id)});
+                if(c.moveToFirst()){long old=c.getLong(0); c.close(); d.execSQL("UPDATE tx SET amount=? WHERE id=? AND status=1",new Object[]{amount,id});
+                    d.execSQL("INSERT INTO audit(tx_id,action,old_amount,new_amount,changed_at) VALUES(?,?,?,?,?)",new Object[]{id,"EDIT",old,amount,java.time.LocalDateTime.now().toString()});
+                }else c.close(); d.setTransactionSuccessful();
+            }finally{d.endTransaction();}
+        }
+        void reverse(long id){
+            SQLiteDatabase d=getWritableDatabase(); d.beginTransaction();
+            try{Cursor c=d.rawQuery("SELECT amount FROM tx WHERE id=? AND status=1",new String[]{String.valueOf(id)});
+                if(c.moveToFirst()){long old=c.getLong(0); c.close(); d.execSQL("UPDATE tx SET status=0 WHERE id=?",new Object[]{id});
+                    d.execSQL("INSERT INTO audit(tx_id,action,old_amount,new_amount,changed_at) VALUES(?,?,?,?,?)",new Object[]{id,"REVERSE",old,null,java.time.LocalDateTime.now().toString()});
+                }else c.close(); d.setTransactionSuccessful();
+            }finally{d.endTransaction();}
+        }
+        long sum(String kind,String where){
+            Cursor c=getReadableDatabase().rawQuery("SELECT COALESCE(SUM(amount),0) FROM tx WHERE kind=? AND status=1 AND "+where,new String[]{kind});
+            long n=0;if(c.moveToFirst())n=c.getLong(0);c.close();return n;
+        }
     }
-    private TextView button(String label,String icon,Runnable action) {
-        TextView b=text(icon+"\n"+label,16,WHITE,true);
-        b.setMinHeight(92); b.setBackground(shape(0x665F75D8,0x664A2C83,20,0x99B9B5FF));
-        b.setElevation(4); b.setOnClickListener(v->action.run());
-        return b;
-    }
-    private void section(String title) {
-        TextView t=text(title,18,WHITE,true); t.setGravity(Gravity.RIGHT);
-        t.setBackground(shape(0x554E5EB7,0x55452A80,15,0x668E9BFF));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=12; p.bottomMargin=8;
-        page.addView(t,p);
-    }
-    private LinearLayout mainTile(String title,String iconName,Runnable action) {
-        LinearLayout tile=vertical(); tile.setGravity(Gravity.CENTER); tile.setPadding(4,4,4,5);
-        int res=getResources().getIdentifier(iconName,"drawable",getPackageName());
-        ImageView image=new ImageView(this);
-        if(res!=0) image.setImageResource(res);
-        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(100),dp(100));
-        tile.addView(image,ip);
-        TextView caption=text(title,11,WHITE,true); caption.setPadding(2,1,2,0);
-        caption.setShadowLayer(3f,0f,1f,Color.BLACK);
-        tile.setContentDescription(title);
-        tile.setFocusable(true);
-        android.util.TypedValue rippleValue = new android.util.TypedValue();
+}
