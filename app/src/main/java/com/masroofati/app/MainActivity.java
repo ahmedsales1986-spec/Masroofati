@@ -137,15 +137,48 @@ public class MainActivity extends Activity {
         }
         section("الأقسام الرئيسية");
         addIconGrid(page,
-            new String[]{"المتطلبات الشهرية","صرفيات المنزل","صرفيات شخصية","الإيرادات","ترحيل الشهر"},
-            new String[]{"ic_family","ic_grocery","ic_personal","ic_income","ic_wallet"},
-            new Runnable[]{()->showExpenseGroup(0),()->showExpenseGroup(1),()->showExpenseGroup(2),this::showIncomePage,this::confirmArchive},3);
-        TextView tools=text("سجل الحركات • الأرشيف • النسخ الاحتياطي",13,WHITE,true);
-        tools.setBackground(shape(0x665F75D8,0x664A2C83,16,0x99B9B5FF));
-        tools.setOnClickListener(v->showAccountsPage());
-        LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2); tp.setMargins(0,dp(12),0,dp(8)); page.addView(tools,tp);
+            new String[]{"تقارير الوارد والمصروف","المتطلبات الشهرية","صرفيات المنزل","صرفيات شخصية","الإيرادات","ترحيل الشهر","سجل الحركات","الأرشيف","النسخ الاحتياطي"},
+            new String[]{"ic_report_new","ic_family","ic_grocery","ic_personal","ic_income","ic_wallet","ic_history_new","ic_archive_new","ic_backup_new"},
+            new Runnable[]{this::showReports,()->showExpenseGroup(0),()->showExpenseGroup(1),()->showExpenseGroup(2),this::showIncomePage,this::confirmArchive,this::showHistory,this::showArchives,this::createBackup},3);
         TextView note=text("جميع المبالغ بالدينار العراقي • أقل مبلغ 250 د.ع",12,MUTED,false); page.addView(note);
     }
+    private void showReports(){
+        base("تقارير الوارد والمصروف");
+        String today=LocalDate.now().toString();
+        String month=activeMonth;
+        String year=month.substring(0,4);
+        long dailyIncome=db.sum("income","date='"+today+"' AND period_month='"+month+"'");
+        long dailyExpense=db.sum("expense","date='"+today+"' AND period_month='"+month+"'");
+        long monthlyIncome=db.sum("income","period_month='"+month+"'");
+        long monthlyExpense=db.sum("expense","period_month='"+month+"'");
+        long monthlyNeeds=db.sum("expense","period_month='"+month+"' AND category IN ('المصرف الشهري لأفراد العائلة','مولد الكهرباء','تفعيل النت','احتياجات المنزل والأفراد')");
+        long monthlyHome=db.sum("expense","period_month='"+month+"' AND category IN ('فاتورة مسواك','صمون','ألبان','لحوم','خضروات')");
+        long monthlyPersonal=db.sum("expense","period_month='"+month+"' AND category IN ('صرفيات شخصية','صرفيات السيارة','المشاوير والسفرات')");
+        long remaining=monthlyIncome-monthlyExpense;
+        long annualIncome=db.sum("income","substr(period_month,1,4)='"+year+"'");
+        long annualExpense=db.sum("expense","substr(period_month,1,4)='"+year+"'");
+        section("اليوم • "+today);
+        addReportMetric("إجمالي الوارد اليومي",dailyIncome);
+        addReportMetric("إجمالي المصروف اليومي",dailyExpense);
+        section("الشهر الحالي • "+month);
+        addReportMetric("إجمالي الوارد الشهري",monthlyIncome);
+        addReportMetric("إجمالي جميع المصروفات الشهرية",monthlyExpense);
+        addReportMetric("صرفيات المتطلبات الشهرية",monthlyNeeds);
+        addReportMetric("صرفيات المنزل الشهرية",monthlyHome);
+        addReportMetric("الصرفيات الشخصية للشهر",monthlyPersonal);
+        addReportMetric("المتبقي من وارد الشهر",remaining);
+        section("السنة الحالية • "+year);
+        addReportMetric("إجمالي الوارد السنوي",annualIncome);
+        addReportMetric("إجمالي المصروف السنوي",annualExpense);
+        backButton();
+    }
+    private void addReportMetric(String label,long value){
+        LinearLayout item=metric(label,value);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.setMargins(dp(3),dp(3),dp(3),dp(3));
+        page.addView(item,p);
+    }
+
     private void showExpenseGroup(int groupIndex){
         String[] g=groups[groupIndex];
         base(g[0]);
