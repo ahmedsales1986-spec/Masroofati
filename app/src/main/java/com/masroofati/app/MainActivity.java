@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
     private DB db;
     private String activeMonth;
     private LinearLayout page;
+    private boolean homeVisible=false;
     private String historyMonth;
     private static final int REQUEST_BACKUP=701, REQUEST_RESTORE=702;
     private final String[][] groups = {
@@ -60,12 +61,13 @@ public class MainActivity extends Activity {
     private LinearLayout row() { LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.HORIZONTAL); l.setGravity(Gravity.CENTER); return l; }
     private void addGap(LinearLayout l,int h){ View v=new View(this); l.addView(v,new LinearLayout.LayoutParams(1,h)); }
     private void base(String title) {
-        ScrollView sc=new ScrollView(this);
+        EdgeBackScrollView sc=new EdgeBackScrollView(this);
         sc.setFillViewport(true);
         page=vertical(); page.setPadding(16,18,16,26);
         page.setBackgroundColor(Color.TRANSPARENT);
         sc.setBackgroundResource(R.drawable.app_background);
         sc.addView(page); setContentView(sc);
+        homeVisible=false;
         TextView head=text(title,25,WHITE,true);
         page.addView(head); addGap(page,8);
     }
@@ -84,11 +86,15 @@ public class MainActivity extends Activity {
     private LinearLayout mainTile(String title,String iconName,Runnable action) {
         LinearLayout tile=vertical(); tile.setGravity(Gravity.CENTER); tile.setPadding(4,4,4,5);
         int res=getResources().getIdentifier(iconName,"drawable",getPackageName());
+        FrameLayout imageHolder=new FrameLayout(this);
+        LinearLayout.LayoutParams holderParams=new LinearLayout.LayoutParams(dp(100),dp(100));
+        holderParams.gravity=Gravity.CENTER_HORIZONTAL;
         ImageView image=new ImageView(this);
         if(res!=0) image.setImageResource(res);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(100),dp(100));
-        tile.addView(image,ip);
+        FrameLayout.LayoutParams imageParams=new FrameLayout.LayoutParams(dp(100),dp(100),Gravity.CENTER);
+        imageHolder.addView(image,imageParams);
+        tile.addView(imageHolder,holderParams);
         TextView caption=text(title,11,WHITE,true); caption.setPadding(2,1,2,0);
         caption.setShadowLayer(3f,0f,1f,Color.BLACK);
         tile.setContentDescription(title);
@@ -118,29 +124,11 @@ public class MainActivity extends Activity {
     }
     private void showHome() {
         base("مصروفاتي");
-        TextView month=text("الشهر الحالي: "+activeMonth,15,MUTED,true);
-        page.addView(month);
-        String[] labels={"إيرادات اليوم","صرفيات اليوم","إجمالي الإيرادات الشهرية","إجمالي الصرفيات الشهرية","إجمالي الإيرادات السنوية","إجمالي الصرفيات السنوية"};
-        long[] vals={
-            db.sum("income","date='"+LocalDate.now()+"' AND period_month='"+activeMonth+"'"),
-            db.sum("expense","date='"+LocalDate.now()+"' AND period_month='"+activeMonth+"'"),
-            db.sum("income","period_month='"+activeMonth+"'"),
-            db.sum("expense","period_month='"+activeMonth+"'"),
-            db.sum("income","substr(period_month,1,4)='"+activeMonth.substring(0,4)+"'"),
-            db.sum("expense","substr(period_month,1,4)='"+activeMonth.substring(0,4)+"'")
-        };
-        for(int i=0;i<6;i+=2){
-            LinearLayout r=row();
-            r.addView(metric(labels[i],vals[i]),new LinearLayout.LayoutParams(0,-2,1));
-            r.addView(metric(labels[i+1],vals[i+1]),new LinearLayout.LayoutParams(0,-2,1));
-            page.addView(r);
-        }
-        section("الأقسام الرئيسية");
+        homeVisible=true;
         addIconGrid(page,
             new String[]{"تقارير الوارد والمصروف","المتطلبات الشهرية","صرفيات المنزل","صرفيات شخصية","الإيرادات","ترحيل الشهر","سجل الحركات","الأرشيف","النسخ الاحتياطي"},
             new String[]{"ic_report_new","ic_family","ic_grocery","ic_personal","ic_income","ic_wallet","ic_history_new","ic_archive_new","ic_backup_new"},
             new Runnable[]{this::showReports,()->showExpenseGroup(0),()->showExpenseGroup(1),()->showExpenseGroup(2),this::showIncomePage,this::confirmArchive,this::showHistory,this::showArchives,this::createBackup},3);
-        TextView note=text("جميع المبالغ بالدينار العراقي • أقل مبلغ 250 د.ع",12,MUTED,false); page.addView(note);
     }
     private void showReports(){
         base("تقارير الوارد والمصروف");
@@ -158,25 +146,22 @@ public class MainActivity extends Activity {
         long annualIncome=db.sum("income","substr(period_month,1,4)='"+year+"'");
         long annualExpense=db.sum("expense","substr(period_month,1,4)='"+year+"'");
         section("اليوم • "+today);
-        addReportMetric("إجمالي الوارد اليومي",dailyIncome);
-        addReportMetric("إجمالي المصروف اليومي",dailyExpense);
+        addReportMetricPair("إجمالي الوارد اليومي",dailyIncome,"إجمالي المصروف اليومي",dailyExpense);
         section("الشهر الحالي • "+month);
-        addReportMetric("إجمالي الوارد الشهري",monthlyIncome);
-        addReportMetric("إجمالي جميع المصروفات الشهرية",monthlyExpense);
-        addReportMetric("صرفيات المتطلبات الشهرية",monthlyNeeds);
-        addReportMetric("صرفيات المنزل الشهرية",monthlyHome);
-        addReportMetric("الصرفيات الشخصية للشهر",monthlyPersonal);
-        addReportMetric("المتبقي من وارد الشهر",remaining);
+        addReportMetricPair("إجمالي الوارد الشهري",monthlyIncome,"إجمالي جميع المصروفات الشهرية",monthlyExpense);
+        addReportMetricPair("صرفيات المتطلبات الشهرية",monthlyNeeds,"صرفيات المنزل الشهرية",monthlyHome);
+        addReportMetricPair("الصرفيات الشخصية للشهر",monthlyPersonal,"المتبقي من المصرف الشهري",remaining);
         section("السنة الحالية • "+year);
-        addReportMetric("إجمالي الوارد السنوي",annualIncome);
-        addReportMetric("إجمالي المصروف السنوي",annualExpense);
+        addReportMetricPair("إجمالي الوارد السنوي",annualIncome,"إجمالي المصروف السنوي",annualExpense);
         backButton();
     }
-    private void addReportMetric(String label,long value){
-        View item=metric(label,value);
+    private void addReportMetricPair(String label1,long value1,String label2,long value2){
+        LinearLayout r=row();
+        r.addView(metric(label1,value1),new LinearLayout.LayoutParams(0,-2,1));
+        r.addView(metric(label2,value2),new LinearLayout.LayoutParams(0,-2,1));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
-        p.setMargins(dp(3),dp(3),dp(3),dp(3));
-        page.addView(item,p);
+        p.setMargins(0,dp(2),0,dp(2));
+        page.addView(r,p);
     }
 
     private void showExpenseGroup(int groupIndex){
@@ -396,6 +381,29 @@ public class MainActivity extends Activity {
         c.close();
         for(String column:required) if(!found.contains(column)) throw new IOException("ملف النسخة يفتقد حقلاً أساسياً");
     }
+    private class EdgeBackScrollView extends ScrollView {
+        private float downX,downY;
+        EdgeBackScrollView(Context context){ super(context); }
+        @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
+            if(event.getAction()==android.view.MotionEvent.ACTION_DOWN){ downX=event.getX(); downY=event.getY(); }
+            boolean handled=super.dispatchTouchEvent(event);
+            if(event.getAction()==android.view.MotionEvent.ACTION_UP && !homeVisible){
+                float dx=event.getX()-downX, dy=event.getY()-downY;
+                float edge=dp(28), threshold=dp(85);
+                if(Math.abs(dy)<dp(65) && Math.abs(dx)>threshold &&
+                   ((downX<=edge && dx>0) || (downX>=getWidth()-edge && dx<0))){
+                    showHome();
+                }
+            }
+            return handled;
+        }
+    }
+
+    @Override public void onBackPressed(){
+        if(!homeVisible) showHome();
+        else super.onBackPressed();
+    }
+
     private void backButton(){ TextView b=text("العودة للرئيسية",13,WHITE,true); b.setPadding(12,12,12,12); b.setBackground(shape(0x554E5EB7,0x55452A80,14,0x668E9BFF)); b.setOnClickListener(v->showHome()); page.addView(b); }
     private void toast(String s){ Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
 
