@@ -127,7 +127,7 @@ public class MainActivity extends Activity {
         homeVisible=true;
         addIconGrid(page,
             new String[]{"تقارير الوارد والمصروف","المتطلبات الشهرية","صرفيات المنزل","صرفيات شخصية","الإيرادات","ترحيل الشهر","سجل الحركات","الأرشيف","النسخ الاحتياطي"},
-            new String[]{"ic_report_new","ic_family","ic_grocery","ic_personal","ic_income","ic_wallet","ic_history_new","ic_archive_new","ic_backup_new"},
+            new String[]{"ic_report_new","ic_family","ic_grocery","ic_personal","ic_income","ic_month_transfer","ic_history_new","ic_archive_new","ic_backup_new"},
             new Runnable[]{this::showReports,()->showExpenseGroup(0),()->showExpenseGroup(1),()->showExpenseGroup(2),this::showIncomePage,this::confirmArchive,this::showHistory,this::showArchives,this::createBackup},3);
     }
     private void showReports(){
