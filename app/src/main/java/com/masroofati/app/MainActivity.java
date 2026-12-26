@@ -147,10 +147,12 @@ public class MainActivity extends Activity {
         long annualExpense=db.sum("expense","substr(period_month,1,4)='"+year+"'");
         section("اليوم • "+today);
         addReportMetricPair("إجمالي الوارد اليومي",dailyIncome,"إجمالي المصروف اليومي",dailyExpense);
-        section("الشهر الحالي • "+month);
-        addReportMetricPair("إجمالي الوارد الشهري",monthlyIncome,"إجمالي جميع المصروفات الشهرية",monthlyExpense);
+        section("ملخص الشهر الحالي • "+month);
+        addReportMetricPair("إجمالي الوارد",monthlyIncome,"إجمالي المصروف",monthlyExpense);
+        addReportHighlight("المتبقي من الوارد الشهري",remaining);
+        section("توزيع المصروفات حسب الأقسام");
         addReportMetricPair("صرفيات المتطلبات الشهرية",monthlyNeeds,"صرفيات المنزل الشهرية",monthlyHome);
-        addReportMetricPair("الصرفيات الشخصية للشهر",monthlyPersonal,"المتبقي من المصرف الشهري",remaining);
+        addReportSingleMetric("الصرفيات الشخصية للشهر",monthlyPersonal);
         section("السنة الحالية • "+year);
         addReportMetricPair("إجمالي الوارد السنوي",annualIncome,"إجمالي المصروف السنوي",annualExpense);
         backButton();
@@ -163,6 +165,24 @@ public class MainActivity extends Activity {
         p.setMargins(0,dp(2),0,dp(2));
         page.addView(r,p);
     }
+    private void addReportSingleMetric(String label,long value){
+        LinearLayout r=row();
+        r.addView(metric(label,value),new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.setMargins(0,dp(2),0,dp(2));
+        page.addView(r,p);
+    }
+    private void addReportHighlight(String label,long value){
+        LinearLayout card=vertical();
+        card.setGravity(Gravity.CENTER);
+        card.setPadding(dp(10),dp(12),dp(10),dp(12));
+        card.setBackground(shape(0x885C8A72,0x66432A7A,18,0xAA9BE0B0));
+        card.addView(text(label,15,WHITE,true));
+        card.addView(text(fmt(value)+" د.ع",22,WHITE,true));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.setMargins(dp(4),dp(4),dp(4),dp(8));
+        page.addView(card,p);
+    }
 
     private void showExpenseGroup(int groupIndex){
         String[] g=groups[groupIndex];
@@ -173,16 +193,6 @@ public class MainActivity extends Activity {
             icons[k]=item[0]; titles[k]=item[1]; actions[k]=()->amountDialog(item[1],"expense");
         }
         addIconGrid(page,titles,icons,actions,3);
-        backButton();
-    }
-    private void showBackupPage(){
-        base("النسخ الاحتياطي والاستعادة");
-        page.addView(text("احتفظ بنسخة من بياناتك في مكان آمن، ويمكنك استعادتها عند الحاجة.",14,MUTED,false));
-        addGap(page,8);
-        addIconGrid(page,
-            new String[]{"إنشاء نسخة احتياطية","استعادة نسخة احتياطية"},
-            new String[]{"ic_backup_new","ic_archive_new"},
-            new Runnable[]{this::createBackup,this::restoreBackup},2);
         backButton();
     }
     private void showIncomePage(){
@@ -197,13 +207,16 @@ public class MainActivity extends Activity {
             new Runnable[]{this::showHistory,this::showAudit,this::showArchives,this::confirmArchive,this::createBackup,this::restoreBackup},3);
         backButton();
     }
+    private void showBackupPage(){
+        base("النسخ الاحتياطي والاستعادة");
+        addIconGrid(page,new String[]{"إنشاء نسخة احتياطية","استعادة نسخة احتياطية"},
+            new String[]{"ic_backup_new","ic_archive_new"},
+            new Runnable[]{this::createBackup,this::restoreBackup},2);
+        page.addView(text("احتفظ بنسخة احتياطية في مكان آمن، وتأكد من اختيار الملف الصحيح قبل الاستعادة.",13,MUTED,false));
+        backButton();
+    }
     private View metric(String label,long value){
-        LinearLayout c=vertical(); c.setPadding(6,8,6,8);
-        int start=0x665C70C8, end=0x66432A7A, border=0x668DA4FF;
-        if(label.contains("المتبقي")){ start=0x66508A68; end=0x66305C48; border=0x9989D6A5; }
-        else if(label.equals("إجمالي الوارد الشهري")){ start=0x66506FAD; end=0x66384F87; border=0x998DBAFF; }
-        else if(label.equals("إجمالي جميع المصروفات الشهرية")){ start=0x66A66A55; end=0x665D3A58; border=0x99E0A18C; }
-        c.setBackground(shape(start,end,18,border));
+        LinearLayout c=vertical(); c.setPadding(6,8,6,8); c.setBackground(shape(0x665C70C8,0x66432A7A,18,0x668DA4FF));
         TextView l=text(label,13,MUTED,true), v=text(fmt(value)+" د.ع",17,WHITE,true);
         c.addView(l); c.addView(v); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1); p.setMargins(4,5,4,5); c.setLayoutParams(p); return c;
     }
