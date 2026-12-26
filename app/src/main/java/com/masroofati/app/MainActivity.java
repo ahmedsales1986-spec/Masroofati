@@ -127,8 +127,8 @@ public class MainActivity extends Activity {
         homeVisible=true;
         addIconGrid(page,
             new String[]{"تقارير الوارد والمصروف","المتطلبات الشهرية","صرفيات المنزل","صرفيات شخصية","الإيرادات","ترحيل الشهر","سجل الحركات","الأرشيف","النسخ الاحتياطي"},
-            new String[]{"ic_report_new","ic_family","ic_grocery","ic_personal","ic_income","ic_month_transfer","ic_history_new","ic_archive_new","ic_backup_new"},
-            new Runnable[]{this::showReports,()->showExpenseGroup(0),()->showExpenseGroup(1),()->showExpenseGroup(2),this::showIncomePage,this::confirmArchive,this::showHistory,this::showArchives,this::createBackup},3);
+            new String[]{"ic_report_new","ic_family","ic_grocery","ic_personal","ic_income","ic_wallet","ic_history_new","ic_archive_new","ic_backup_new"},
+            new Runnable[]{this::showReports,()->showExpenseGroup(0),()->showExpenseGroup(1),()->showExpenseGroup(2),this::showIncomePage,this::confirmArchive,this::showHistory,this::showArchives,this::showBackupPage},3);
     }
     private void showReports(){
         base("تقارير الوارد والمصروف");
@@ -175,6 +175,16 @@ public class MainActivity extends Activity {
         addIconGrid(page,titles,icons,actions,3);
         backButton();
     }
+    private void showBackupPage(){
+        base("النسخ الاحتياطي والاستعادة");
+        page.addView(text("احتفظ بنسخة من بياناتك في مكان آمن، ويمكنك استعادتها عند الحاجة.",14,MUTED,false));
+        addGap(page,8);
+        addIconGrid(page,
+            new String[]{"إنشاء نسخة احتياطية","استعادة نسخة احتياطية"},
+            new String[]{"ic_backup_new","ic_archive_new"},
+            new Runnable[]{this::createBackup,this::restoreBackup},2);
+        backButton();
+    }
     private void showIncomePage(){
         base("الإيرادات");
         addIconGrid(page,new String[]{"الإيراد الشهري","الإيراد اليومي"},new String[]{"ic_wallet","ic_income"},new Runnable[]{()->amountDialog("الإيراد الشهري","income"),()->amountDialog("الإيراد اليومي","income")},3);
@@ -188,20 +198,25 @@ public class MainActivity extends Activity {
         backButton();
     }
     private View metric(String label,long value){
-        LinearLayout c=vertical(); c.setPadding(6,8,6,8); c.setBackground(shape(0x665C70C8,0x66432A7A,18,0x668DA4FF));
+        LinearLayout c=vertical(); c.setPadding(6,8,6,8);
+        int start=0x665C70C8, end=0x66432A7A, border=0x668DA4FF;
+        if(label.contains("المتبقي")){ start=0x66508A68; end=0x66305C48; border=0x9989D6A5; }
+        else if(label.equals("إجمالي الوارد الشهري")){ start=0x66506FAD; end=0x66384F87; border=0x998DBAFF; }
+        else if(label.equals("إجمالي جميع المصروفات الشهرية")){ start=0x66A66A55; end=0x665D3A58; border=0x99E0A18C; }
+        c.setBackground(shape(start,end,18,border));
         TextView l=text(label,13,MUTED,true), v=text(fmt(value)+" د.ع",17,WHITE,true);
         c.addView(l); c.addView(v); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1); p.setMargins(4,5,4,5); c.setLayoutParams(p); return c;
     }
     private String fmt(long n){ return NumberFormat.getIntegerInstance(Locale.US).format(n); }
     private void amountDialog(String category,String kind){
         EditText input=new EditText(this); input.setSingleLine(true); input.setInputType(2);
-        input.setHint("المبلغ بالدينار العراقي (250 كحد أدنى)");
+        input.setHint("المبلغ بالدينار العراقي");
         new AlertDialog.Builder(this).setTitle(category).setMessage("أدخل المبلغ").setView(input)
             .setNegativeButton("إلغاء",null).setPositiveButton("حفظ",(d,w)->{
                 String raw=normalizeDigits(input.getText().toString()).replace(",","").replace("٬","").trim();
                 try{
                     long amount=Long.parseLong(raw);
-                    if(amount<250){ toast("أقل مبلغ مسموح هو 250 دينار"); return; }
+                    if(amount<=0){ toast("يرجى إدخال مبلغ أكبر من صفر"); return; }
                     db.add(kind,category,amount,LocalDate.now().toString(),activeMonth);
                     toast("تم حفظ العملية بنجاح"); showHome();
                 }catch(Exception e){toast("يرجى إدخال مبلغ صحيح بدون كسور");}
@@ -256,7 +271,7 @@ public class MainActivity extends Activity {
     private void editTransaction(long id,long oldAmount){
         EditText input=new EditText(this); input.setSingleLine(true); input.setInputType(2); input.setText(String.valueOf(oldAmount));
         new AlertDialog.Builder(this).setTitle("تعديل المبلغ").setView(input).setNegativeButton("إلغاء",null).setPositiveButton("حفظ",(d,w)->{
-            try{long n=Long.parseLong(normalizeDigits(input.getText().toString()).replace(",","").replace("٬","").trim()); if(n<250){toast("أقل مبلغ مسموح هو 250 دينار");return;} db.update(id,n); showHistory(historyMonth); toast("تم تعديل الحركة وحفظ سجل التعديل");}
+            try{long n=Long.parseLong(normalizeDigits(input.getText().toString()).replace(",","").replace("٬","").trim()); if(n<=0){toast("يرجى إدخال مبلغ أكبر من صفر");return;} db.update(id,n); showHistory(historyMonth); toast("تم تعديل الحركة وحفظ سجل التعديل");}
             catch(Exception e){toast("المبلغ غير صحيح");}
         }).show();
     }
