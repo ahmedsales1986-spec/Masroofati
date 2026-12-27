@@ -21,6 +21,7 @@ import java.io.*;
 public class MainActivity extends Activity {
     private static final int BG1=Color.rgb(20,35,91), BG2=Color.rgb(42,18,75);
     private static final int WHITE=Color.WHITE, MUTED=Color.rgb(207,211,238);
+    private static final String CURRENCY_LABEL="دينار عراقي";
     private DB db;
     private String activeMonth;
     private LinearLayout page;
@@ -132,6 +133,7 @@ public class MainActivity extends Activity {
     }
     private void showReports(){
         base("تقارير الوارد والمصروف");
+        page.addView(text("جميع المبالغ بالدينار العراقي",12,MUTED,true));
         String today=LocalDate.now().toString();
         String month=activeMonth;
         String year=month.substring(0,4);
@@ -145,32 +147,57 @@ public class MainActivity extends Activity {
         long remaining=monthlyIncome-monthlyExpense;
         long annualIncome=db.sum("income","substr(period_month,1,4)='"+year+"'");
         long annualExpense=db.sum("expense","substr(period_month,1,4)='"+year+"'");
-        section("اليوم • "+today);
-        addReportMetricPair("إجمالي الوارد اليومي",dailyIncome,"إجمالي المصروف اليومي",dailyExpense);
+
         section("ملخص الشهر الحالي • "+month);
         addReportMetricPair("إجمالي الوارد",monthlyIncome,"إجمالي المصروف",monthlyExpense);
-        addReportHighlight("المتبقي من الوارد الشهري",remaining);
+        addReportHighlight(remaining>=0?"المتبقي من الوارد الشهري":"العجز الشهري",Math.abs(remaining));
+
+        section("تفاصيل اليوم • "+today);
+        addReportMetricPair("إجمالي الوارد اليومي",dailyIncome,"إجمالي المصروف اليومي",dailyExpense);
+
         section("توزيع المصروفات حسب الأقسام");
-        addReportMetricPair("صرفيات المتطلبات الشهرية",monthlyNeeds,"صرفيات المنزل الشهرية",monthlyHome);
-        addReportSingleMetric("الصرفيات الشخصية للشهر",monthlyPersonal);
-        section("السنة الحالية • "+year);
+        addReportCategory("المتطلبات الشهرية",monthlyNeeds,monthlyExpense,0xFF8FB6FF);
+        addReportCategory("صرفيات المنزل",monthlyHome,monthlyExpense,0xFFB39DFF);
+        addReportCategory("الصرفيات الشخصية",monthlyPersonal,monthlyExpense,0xFF80CBC4);
+
+        section("ملخص السنة الحالية • "+year);
         addReportMetricPair("إجمالي الوارد السنوي",annualIncome,"إجمالي المصروف السنوي",annualExpense);
         backButton();
     }
     private void addReportMetricPair(String label1,long value1,String label2,long value2){
         LinearLayout r=row();
-        r.addView(metric(label1,value1),new LinearLayout.LayoutParams(0,-2,1));
-        r.addView(metric(label2,value2),new LinearLayout.LayoutParams(0,-2,1));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
-        p.setMargins(0,dp(2),0,dp(2));
+        r.setGravity(Gravity.CENTER);
+        r.addView(metric(label1,value1),new LinearLayout.LayoutParams(0,dp(104),1));
+        r.addView(metric(label2,value2),new LinearLayout.LayoutParams(0,dp(104),1));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(108));
+        p.setMargins(0,dp(2),0,dp(4));
         page.addView(r,p);
     }
-    private void addReportSingleMetric(String label,long value){
-        LinearLayout r=row();
-        r.addView(metric(label,value),new LinearLayout.LayoutParams(-1,-2));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
-        p.setMargins(0,dp(2),0,dp(2));
-        page.addView(r,p);
+    private void addReportCategory(String label,long value,long total,int color){
+        LinearLayout card=vertical();
+        card.setPadding(dp(12),dp(8),dp(12),dp(8));
+        card.setBackground(shape(0x554E5EB7,0x55452A80,15,0x668E9BFF));
+        LinearLayout heading=row();
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name=text(label,13,WHITE,true);
+        name.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        TextView amount=text(fmt(value)+" "+CURRENCY_LABEL,13,WHITE,true);
+        amount.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
+        heading.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        heading.addView(amount,new LinearLayout.LayoutParams(0,-2,1));
+        card.addView(heading);
+        int percent=total>0?(int)Math.min(100,Math.round((value*100.0)/total)):0;
+        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100); bar.setProgress(percent);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(color));
+        bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x55777799));
+        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(8));
+        bp.topMargin=dp(5); card.addView(bar,bp);
+        TextView share=text("نسبة القسم من إجمالي المصروف: "+percent+"%",11,MUTED,false);
+        share.setGravity(Gravity.RIGHT);
+        card.addView(share);
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
+        cp.setMargins(0,dp(3),0,dp(3)); page.addView(card,cp);
     }
     private void addReportHighlight(String label,long value){
         LinearLayout card=vertical();
@@ -178,8 +205,8 @@ public class MainActivity extends Activity {
         card.setPadding(dp(10),dp(12),dp(10),dp(12));
         card.setBackground(shape(0x885C8A72,0x66432A7A,18,0xAA9BE0B0));
         card.addView(text(label,15,WHITE,true));
-        card.addView(text(fmt(value)+" د.ع",22,WHITE,true));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        card.addView(text(fmt(value)+" "+CURRENCY_LABEL,22,WHITE,true));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(88));
         p.setMargins(dp(4),dp(4),dp(4),dp(8));
         page.addView(card,p);
     }
@@ -216,9 +243,14 @@ public class MainActivity extends Activity {
         backButton();
     }
     private View metric(String label,long value){
-        LinearLayout c=vertical(); c.setPadding(6,8,6,8); c.setBackground(shape(0x665C70C8,0x66432A7A,18,0x668DA4FF));
-        TextView l=text(label,13,MUTED,true), v=text(fmt(value)+" د.ع",17,WHITE,true);
-        c.addView(l); c.addView(v); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1); p.setMargins(4,5,4,5); c.setLayoutParams(p); return c;
+        LinearLayout c=vertical(); c.setGravity(Gravity.CENTER); c.setPadding(dp(5),dp(6),dp(5),dp(6));
+        c.setBackground(shape(0x665C70C8,0x66432A7A,18,0x668DA4FF));
+        TextView l=text(label,12,MUTED,true), v=text(fmt(value)+" "+CURRENCY_LABEL,15,WHITE,true);
+        l.setMaxLines(2); l.setGravity(Gravity.CENTER); l.setIncludeFontPadding(true);
+        v.setMaxLines(2); v.setGravity(Gravity.CENTER);
+        c.addView(l,new LinearLayout.LayoutParams(-1,0,1));
+        c.addView(v,new LinearLayout.LayoutParams(-1,0,1));
+        return c;
     }
     private String fmt(long n){ return NumberFormat.getIntegerInstance(Locale.US).format(n); }
     private void amountDialog(String category,String kind){
@@ -269,7 +301,7 @@ public class MainActivity extends Activity {
         while(c.moveToNext()){
             long id=c.getLong(0); String category=c.getString(1), kind=c.getString(2).equals("income")?"إيراد":"صرف";
             long amount=c.getLong(3); String date=c.getString(4); boolean active=c.getInt(5)==1;
-            TextView t=text(category+" • "+kind+(active?"":" • ملغاة")+"\n"+fmt(amount)+" د.ع   |   "+date+(active?"\nاضغط لخيارات الحركة":"\nحركة ملغاة محفوظة بالسجل"),15,active?WHITE:MUTED,true);
+            TextView t=text(category+" • "+kind+(active?"":" • ملغاة")+"\n"+fmt(amount)+" "+CURRENCY_LABEL+"   |   "+date+(active?"\nاضغط لخيارات الحركة":"\nحركة ملغاة محفوظة بالسجل"),15,active?WHITE:MUTED,true);
             t.setGravity(Gravity.RIGHT); t.setBackground(shape(0x555F75D8,0x554A2C83,14,0x668E9BFF));
             if(active) t.setOnClickListener(v->transactionOptions(id,category,amount));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,4,0,4); page.addView(t,p);
@@ -294,9 +326,9 @@ public class MainActivity extends Activity {
         if(c.getCount()==0) page.addView(text("لا توجد تعديلات أو عمليات إلغاء",15,MUTED,false));
         while(c.moveToNext()){
             long txid=c.getLong(0); String action=c.getString(1); long old=c.getLong(2);
-            String newValue=c.isNull(3)?"—":fmt(c.getLong(3))+" د.ع";
+            String newValue=c.isNull(3)?"—":fmt(c.getLong(3))+" "+CURRENCY_LABEL;
             String label=action.equals("EDIT")?"تعديل حركة رقم ":"إلغاء حركة رقم ";
-            TextView item=text(label+txid+"\nالسابق: "+fmt(old)+" د.ع  •  الجديد: "+newValue+"\n"+c.getString(4),13,WHITE,true);
+            TextView item=text(label+txid+"\nالسابق: "+fmt(old)+" "+CURRENCY_LABEL+"  •  الجديد: "+newValue+"\n"+c.getString(4),13,WHITE,true);
             item.setBackground(shape(0x555F75D8,0x554A2C83,14,0x668E9BFF));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,4,0,4); page.addView(item,lp);
         }
@@ -308,7 +340,7 @@ public class MainActivity extends Activity {
         if(c.getCount()==0) page.addView(text("لا توجد أشهر مؤرشفة حتى الآن",16,MUTED,false));
         while(c.moveToNext()){
             String m=c.getString(0);
-            TextView t=text("أرشيف شهر: "+m+"\nالإيرادات: "+fmt(db.sum("income","period_month='"+m+"'"))+" د.ع     •     الصرفيات: "+fmt(db.sum("expense","period_month='"+m+"'"))+" د.ع\nاضغط لعرض تفاصيل الشهر",14,WHITE,true);
+            TextView t=text("أرشيف شهر: "+m+"\nالإيرادات: "+fmt(db.sum("income","period_month='"+m+"'"))+" "+CURRENCY_LABEL+"     •     الصرفيات: "+fmt(db.sum("expense","period_month='"+m+"'"))+" "+CURRENCY_LABEL+"\nاضغط لعرض تفاصيل الشهر",14,WHITE,true);
             t.setBackground(shape(0x555F75D8,0x554A2C83,14,0x668E9BFF)); t.setOnClickListener(v->showHistory(m));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,5,0,5); page.addView(t,p);
         } c.close(); backButton();
