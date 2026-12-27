@@ -21,7 +21,7 @@ import java.io.*;
 public class MainActivity extends Activity {
     private static final int BG1=Color.rgb(20,35,91), BG2=Color.rgb(42,18,75);
     private static final int WHITE=Color.WHITE, MUTED=Color.rgb(207,211,238);
-    private static final String CURRENCY_LABEL="دينار عراقي";
+    private static final String CURRENCY_LABEL="د ع";
     private DB db;
     private String activeMonth;
     private LinearLayout page;
@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
     }
     private void showReports(){
         base("تقارير الوارد والمصروف");
-        page.addView(text("جميع المبالغ بالدينار العراقي",12,MUTED,true));
+        page.addView(text("جميع المبالغ بال د ع",12,MUTED,true));
         String today=LocalDate.now().toString();
         String month=activeMonth;
         String year=month.substring(0,4);
@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
 
         section("ملخص الشهر الحالي • "+month);
         addReportMetricPair("إجمالي الوارد",monthlyIncome,"إجمالي المصروف",monthlyExpense);
-        addReportHighlight(remaining>=0?"المتبقي من الوارد الشهري":"العجز الشهري",Math.abs(remaining));
+        addReportHighlight(remaining>=0?"المتبقي من الوارد الشهري" :"العجز الشهري" , Math.abs(remaining));
 
         section("تفاصيل اليوم • "+today);
         addReportMetricPair("إجمالي الوارد اليومي",dailyIncome,"إجمالي المصروف اليومي",dailyExpense);
