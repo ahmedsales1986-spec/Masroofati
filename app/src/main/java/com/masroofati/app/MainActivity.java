@@ -206,7 +206,7 @@ public class MainActivity extends Activity {
         card.setBackground(shape(0x885C8A72,0x66432A7A,18,0xAA9BE0B0));
         card.addView(text(label,15,WHITE,true));
         card.addView(text(fmt(value)+" "+CURRENCY_LABEL,22,WHITE,true));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(88));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(104));
         p.setMargins(dp(4),dp(4),dp(4),dp(8));
         page.addView(card,p);
     }
