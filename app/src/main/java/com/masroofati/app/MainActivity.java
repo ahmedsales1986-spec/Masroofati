@@ -11,6 +11,8 @@ import android.database.sqlite.*;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
+import android.text.TextWatcher;
+import android.text.Editable;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -21,7 +23,7 @@ import java.io.*;
 public class MainActivity extends Activity {
     private static final int BG1=Color.rgb(20,35,91), BG2=Color.rgb(42,18,75);
     private static final int WHITE=Color.WHITE, MUTED=Color.rgb(207,211,238);
-    private static final String CURRENCY_LABEL="د ع";
+    private static final String CURRENCY_LABEL="دينار عراقي";
     private DB db;
     private String activeMonth;
     private LinearLayout page;
@@ -133,7 +135,7 @@ public class MainActivity extends Activity {
     }
     private void showReports(){
         base("تقارير الوارد والمصروف");
-        page.addView(text("جميع المبالغ بال د ع",12,MUTED,true));
+        page.addView(text("جميع المبالغ بالدينار العراقي",12,MUTED,true));
         String today=LocalDate.now().toString();
         String month=activeMonth;
         String year=month.substring(0,4);
@@ -150,7 +152,7 @@ public class MainActivity extends Activity {
 
         section("ملخص الشهر الحالي • "+month);
         addReportMetricPair("إجمالي الوارد",monthlyIncome,"إجمالي المصروف",monthlyExpense);
-        addReportHighlight(remaining>=0?"المتبقي من الوارد الشهري" :"العجز الشهري" , Math.abs(remaining));
+        addReportHighlight(remaining>=0?"المتبقي من الوارد الشهري":"العجز الشهري",Math.abs(remaining));
 
         section("تفاصيل اليوم • "+today);
         addReportMetricPair("إجمالي الوارد اليومي",dailyIncome,"إجمالي المصروف اليومي",dailyExpense);
@@ -230,7 +232,7 @@ public class MainActivity extends Activity {
     private void showAccountsPage(){
         base("إدارة الحسابات");
         addIconGrid(page,new String[]{"سجل الحركات","سجل التعديلات والإلغاء","أرشيف الأشهر","ترحيل الشهر الحالي","نسخة احتياطية","استعادة نسخة"},
-            new String[]{"ic_accounts","ic_wallet","ic_home","ic_income","ic_grocery","ic_shopping"},
+            new String[]{"ic_accounts","ic_wallet","ic_home","ic_month_transfer","ic_grocery","ic_shopping"},
             new Runnable[]{this::showHistory,this::showAudit,this::showArchives,this::confirmArchive,this::createBackup,this::restoreBackup},3);
         backButton();
     }
@@ -253,9 +255,78 @@ public class MainActivity extends Activity {
         return c;
     }
     private String fmt(long n){ return NumberFormat.getIntegerInstance(Locale.US).format(n); }
+    private void addAmountFormatter(EditText input) {
+    input.addTextChangedListener(new TextWatcher() {
+        private boolean editing = false;
+
+        @Override
+        public void beforeTextChanged(
+                CharSequence s, int start, int count, int after) {
+        }
+
+        @Override
+        public void onTextChanged(
+                CharSequence s, int start, int before, int count) {
+        }
+
+        @Override
+        public void afterTextChanged(Editable editable) {
+            if (editing) return;
+
+            int oldCursor = input.getSelectionStart();
+            if (oldCursor < 0) oldCursor = editable.length();
+
+            String current = editable.toString();
+            oldCursor = Math.min(oldCursor, current.length());
+
+            int digitsBeforeCursor = 0;
+            StringBuilder digits = new StringBuilder();
+
+            for (int i = 0; i < current.length(); i++) {
+                char ch = current.charAt(i);
+
+                if (ch >= '0' && ch <= '9') {
+                    digits.append(ch);
+                    if (i < oldCursor) digitsBeforeCursor++;
+                }
+            }
+
+            StringBuilder formatted = new StringBuilder();
+            for (int i = 0; i < digits.length(); i++) {
+                if (i > 0 && (digits.length() - i) % 3 == 0) {
+                    formatted.append(',');
+                }
+                formatted.append(digits.charAt(i));
+            }
+
+            String result = formatted.toString();
+
+            if (!result.equals(current)) {
+                editing = true;
+                input.setText(result);
+
+                int newCursor = 0;
+                int counted = 0;
+
+                while (newCursor < result.length()
+                        && counted < digitsBeforeCursor) {
+                    if (result.charAt(newCursor) != ',') {
+                        counted++;
+                    }
+                    newCursor++;
+                }
+
+                input.setSelection(newCursor);
+                editing = false;
+            }
+        }
+    });
+}
+
     private void amountDialog(String category,String kind){
         EditText input=new EditText(this); input.setSingleLine(true); input.setInputType(2);
         input.setHint("المبلغ بالدينار العراقي");
+        addAmountFormatter(input);
         new AlertDialog.Builder(this).setTitle(category).setMessage("أدخل المبلغ").setView(input)
             .setNegativeButton("إلغاء",null).setPositiveButton("حفظ",(d,w)->{
                 String raw=normalizeDigits(input.getText().toString()).replace(",","").replace("٬","").trim();
@@ -263,7 +334,7 @@ public class MainActivity extends Activity {
                     long amount=Long.parseLong(raw);
                     if(amount<=0){ toast("يرجى إدخال مبلغ أكبر من صفر"); return; }
                     db.add(kind,category,amount,LocalDate.now().toString(),activeMonth);
-                    toast("تم حفظ العملية بنجاح"); showHome();
+                    toast("تم حفظ العملية بنجاح");
                 }catch(Exception e){toast("يرجى إدخال مبلغ صحيح بدون كسور");}
             }).show();
     }
@@ -314,7 +385,11 @@ public class MainActivity extends Activity {
         }).show();
     }
     private void editTransaction(long id,long oldAmount){
-        EditText input=new EditText(this); input.setSingleLine(true); input.setInputType(2); input.setText(String.valueOf(oldAmount));
+        EditText input=new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(2);
+        input.setText(String.valueOf(oldAmount));
+        addAmountFormatter(input);
         new AlertDialog.Builder(this).setTitle("تعديل المبلغ").setView(input).setNegativeButton("إلغاء",null).setPositiveButton("حفظ",(d,w)->{
             try{long n=Long.parseLong(normalizeDigits(input.getText().toString()).replace(",","").replace("٬","").trim()); if(n<=0){toast("يرجى إدخال مبلغ أكبر من صفر");return;} db.update(id,n); showHistory(historyMonth); toast("تم تعديل الحركة وحفظ سجل التعديل");}
             catch(Exception e){toast("المبلغ غير صحيح");}
