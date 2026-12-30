@@ -216,7 +216,7 @@ public class MainActivity extends Activity {
     private void addReportCategory(String label,long value,long total,int color){
         LinearLayout card=vertical();
         card.setPadding(dp(12),dp(8),dp(12),dp(8));
-        card.setBackground(shape(0x554E5EB7,0x55452A80,15,0x668E9BFF));
+        card.setBackground(shape(0xAA4E5EB7,0xAA452A80,18,0xAA8E9BFF));
         LinearLayout heading=row();
         heading.setGravity(Gravity.CENTER_VERTICAL);
         TextView name=text(label,13,WHITE,true);
@@ -243,7 +243,7 @@ public class MainActivity extends Activity {
         LinearLayout card=vertical();
         card.setGravity(Gravity.CENTER);
         card.setPadding(dp(10),dp(12),dp(10),dp(12));
-        card.setBackground(shape(0x885C8A72,0x66432A7A,18,0xAA9BE0B0));
+        card.setBackground(shape(0xCC5C8A72,0x88432A7A,18,0xAA9BE0B0));
         card.addView(text(label,15,WHITE,true));
         card.addView(text(fmt(value)+" "+CURRENCY_LABEL,22,WHITE,true));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(104));
@@ -284,7 +284,7 @@ public class MainActivity extends Activity {
     }
     private View metric(String label,long value){
         LinearLayout c=vertical(); c.setGravity(Gravity.CENTER); c.setPadding(dp(5),dp(6),dp(5),dp(6));
-        c.setBackground(shape(0x665C70C8,0x66432A7A,18,0x668DA4FF));
+        c.setBackground(shape(0xAA5C70C8,0xAA432A7A,18,0x888DA4FF));
         TextView l=text(label,12,MUTED,true), v=text(fmt(value)+" "+CURRENCY_LABEL,15,WHITE,true);
         l.setMaxLines(2); l.setGravity(Gravity.CENTER); l.setIncludeFontPadding(true);
         v.setMaxLines(2); v.setGravity(Gravity.CENTER);
